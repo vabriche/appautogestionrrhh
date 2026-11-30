@@ -153,7 +153,7 @@ export const MisSolicitudesTable: React.FC<MisSolicitudesTableProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <span className="whitespace-pre-wrap break-words">
-                        {sol.observacion || (!sol.motivo_cancelacion ? "—" : "")}
+                        {sol.observacion || (!sol.motivo_cancelacion && !sol.motivo_rechazo ? "—" : "")}
                       </span>
                       {sol.estado === "P" && (
                         <button
@@ -171,6 +171,19 @@ export const MisSolicitudesTable: React.FC<MisSolicitudesTableProps> = ({
                           Motivo Cancelación:
                         </span>
                         <span className="whitespace-pre-wrap break-words">{sol.motivo_cancelacion}</span>
+                      </div>
+                    )}
+                    {sol.legajo_aviso && (
+                      <p className="text-xs text-gray-600">
+                        Aviso a: <span className="font-medium">{sol.aviso_apellido || `Legajo ${sol.legajo_aviso}`}</span>
+                      </p>
+                    )}
+                    {sol.motivo_rechazo && (
+                      <div className="p-2 bg-red-50 border border-red-200/80 rounded-lg text-xs text-red-800">
+                        <span className="font-semibold block text-[11px] uppercase tracking-wider text-red-900 mb-0.5">
+                          Motivo Rechazo:
+                        </span>
+                        <span className="whitespace-pre-wrap break-words">{sol.motivo_rechazo}</span>
                       </div>
                     )}
                   </div>

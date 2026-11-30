@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { TramoVacaciones } from "@/models";
+import { cancelarTramoVacacionesAction } from "@/controllers/vacaciones.controller";
+import { ConfirmModal, showToast } from "@/components/ui";
 import {
   estadoTramo,
   TIPOS_TRAMO,
@@ -12,12 +14,22 @@ interface MisTramosVacacionesProps {
   tramos: TramoVacaciones[];
   loading: boolean;
   onEditar?: (tramo: TramoVacaciones) => void;
+  onCancelado?: () => void;
 }
 
-// Las fechas se pueden cambiar mientras el jefe no dio el visto bueno y la licencia no empezó
+// Las fechas se pueden cambiar (o dar de baja el pedido) mientras el jefe no dio el visto bueno
+// y la licencia no empezó
 const hoyIso = () => new Date().toLocaleDateString("sv-SE");
 const esEditable = (t: TramoVacaciones) =>
   t.estado === "pedido" && !t.vb_jefe_fecha && t.fecha_inicio > hoyIso();
+
+/** Por qué un pedido pendiente no se puede cambiar ni dar de baja (null si se puede o no aplica). */
+const motivoNoEditable = (t: TramoVacaciones): string | null => {
+  if (t.estado !== "pedido") return null;
+  if (t.vb_jefe_fecha) return "Para cambiar las fechas o dar de baja el pedido, tu jefe tiene que quitar el visto bueno.";
+  if (t.fecha_inicio <= hoyIso()) return "La licencia ya empezó: no se puede cambiar ni dar de baja. Consultá con Dirección de Personal.";
+  return null;
+};
 
 const MOTIVOS_INTERRUPCION: Record<string, string> = {
   enfermedad: "Enfermedad",
@@ -25,7 +37,29 @@ const MOTIVOS_INTERRUPCION: Record<string, string> = {
   otro: "Otro",
 };
 
-export const MisTramosVacaciones: React.FC<MisTramosVacacionesProps> = ({ tramos, loading, onEditar }) => {
+export const MisTramosVacaciones: React.FC<MisTramosVacacionesProps> = ({
+  tramos,
+  loading,
+  onEditar,
+  onCancelado,
+}) => {
+  const [aCancelar, setACancelar] = useState<TramoVacaciones | null>(null);
+  const [cancelando, setCancelando] = useState(false);
+
+  const confirmarBaja = async () => {
+    if (!aCancelar) return;
+    setCancelando(true);
+    const res = await cancelarTramoVacacionesAction(aCancelar.id);
+    setCancelando(false);
+    setACancelar(null);
+    if (res.ok) {
+      showToast("Pedido dado de baja. Los días volvieron a tu saldo.", "success");
+      onCancelado?.();
+    } else {
+      showToast(res.error || "No se pudo dar de baja el pedido", "danger");
+    }
+  };
+
   if (loading) {
     return <p className="text-sm text-gray-500 text-center py-6">Cargando pedidos...</p>;
   }
@@ -61,6 +95,15 @@ export const MisTramosVacaciones: React.FC<MisTramosVacacionesProps> = ({ tramos
                     Cambiar fechas
                   </button>
                 )}
+                {onCancelado && esEditable(t) && (
+                  <button
+                    type="button"
+                    onClick={() => setACancelar(t)}
+                    className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                  >
+                    Dar de baja
+                  </button>
+                )}
                 <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${estado.className}`}>
                   {estado.label}
                 </span>
@@ -92,11 +135,7 @@ export const MisTramosVacaciones: React.FC<MisTramosVacacionesProps> = ({ tramos
             </div>
 
             {t.observacion && <p className="text-xs text-gray-600">Observación: {t.observacion}</p>}
-            {t.estado === "pedido" && t.vb_jefe_fecha && (
-              <p className="text-xs text-gray-500">
-                Para cambiar las fechas, tu jefe tiene que quitar el visto bueno.
-              </p>
-            )}
+            {motivoNoEditable(t) && <p className="text-xs text-gray-500">{motivoNoEditable(t)}</p>}
             {t.motivo_autoriz && (
               <p className="text-xs text-gray-600">
                 {t.estado === "rechazado" ? "Motivo del rechazo" : "Autorización"}: {t.motivo_autoriz}
@@ -117,6 +156,22 @@ export const MisTramosVacaciones: React.FC<MisTramosVacacionesProps> = ({ tramos
           </div>
         );
       })}
+
+      <ConfirmModal
+        isOpen={!!aCancelar}
+        onClose={() => setACancelar(null)}
+        onConfirm={confirmarBaja}
+        title="Dar de baja el pedido"
+        message={
+          aCancelar
+            ? `Se da de baja el pedido del ${formatearFecha(aCancelar.fecha_inicio)} (${aCancelar.dias_computados} días). Los días vuelven a tu saldo.`
+            : ""
+        }
+        confirmText="Sí, dar de baja"
+        cancelText="Volver"
+        type="danger"
+        isLoading={cancelando}
+      />
     </div>
   );
 };

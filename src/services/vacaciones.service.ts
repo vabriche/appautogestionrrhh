@@ -91,6 +91,18 @@ export const vacacionesService = {
     }
   },
 
+  // Da de baja un pedido propio sin visto bueno y que todavía no empezó; los días vuelven al saldo.
+  async cancelarTramo(id: number): Promise<{ ok: boolean; error?: string }> {
+    try {
+      await api.post(`/vacaciones/empleado/tramos/${id}/cancelar`, {});
+      return { ok: true };
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("Error en cancelarTramo:", error);
+      return { ok: false, error: (error as Error)?.message || "No se pudo dar de baja el pedido" };
+    }
+  },
+
   // Bandeja del jefe del área: el backend toma rol y área del token (S: su área, T: la pedida o todas).
   async getTramosJefe(area: string): Promise<TramoJefe[]> {
     try {

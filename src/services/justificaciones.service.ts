@@ -7,6 +7,9 @@ import type {
   Motivo,
   SolicitudJustificacion,
   CrearSolicitudPayload,
+  CupoJustificacion,
+  DocenteAviso,
+  AvisoDocente,
 } from "@/models";
 import { z } from "zod";
 import { MotivoSchema, SolicitudJustificacionSchema } from "@/models";
@@ -25,6 +28,21 @@ export const justificacionesService = {
     } catch (error) {
       unstable_rethrow(error);
       console.error("Error en getMotivos:", error);
+      return [];
+    }
+  },
+
+  // Feriados cargados (desde el año pasado), para contar días hábiles igual que el backend.
+  // Si falla devuelve [] y el backend sigue validando al registrar.
+  async getFeriados(): Promise<{ fecha: string; descripcion: string | null }[]> {
+    try {
+      const rows = await api.get<{ fecha: string; descripcion: string | null }[]>("/vacaciones/feriados");
+      return Array.isArray(rows)
+        ? rows.map((r) => ({ fecha: String(r.fecha).slice(0, 10), descripcion: r.descripcion ?? null }))
+        : [];
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("Error en getFeriados:", error);
       return [];
     }
   },
@@ -65,6 +83,20 @@ export const justificacionesService = {
     }
   },
 
+  // Áreas que puede supervisar el usuario del token (S: la suya, T: todas, A: las asignadas)
+  async getMisAreas(): Promise<{ rol: string; todas: boolean; areas: { area: string; nombre: string }[] }> {
+    try {
+      const res = await api.get<{ rol: string; todas: boolean; areas: { area: string; nombre: string }[] }>(
+        "/solicitudes/mis-areas"
+      );
+      return { rol: res?.rol ?? "N", todas: !!res?.todas, areas: Array.isArray(res?.areas) ? res.areas : [] };
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("Error en getMisAreas:", error);
+      return { rol: "N", todas: false, areas: [] };
+    }
+  },
+
   async getAreas(): Promise<string[]> {
     try {
       const rows = await api.get<string[]>("/solicitudes/areas");
@@ -73,6 +105,68 @@ export const justificacionesService = {
       unstable_rethrow(error);
       console.error("Error en getAreas:", error);
       return [];
+    }
+  },
+
+  // Cuánto lleva usado del cupo del motivo y si el pedido lo supera. null si no se pudo consultar
+  // (el backend vuelve a controlar al registrar).
+  async getCupo(
+    legajo: string,
+    codina: string,
+    fechaInicio: string,
+    fechaFin: string,
+  ): Promise<CupoJustificacion | null> {
+    try {
+      const qs = new URLSearchParams({ legajo, codina, fecha_inicio: fechaInicio, fecha_fin: fechaFin });
+      return await api.get<CupoJustificacion>(`/solicitudes/cupo?${qs.toString()}`);
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("Error en getCupo:", error);
+      return null;
+    }
+  },
+
+  // Docentes por apellido o legajo, para elegir a quién avisar del pedido de un docente
+  async buscarDocentes(q: string): Promise<DocenteAviso[]> {
+    try {
+      const qs = new URLSearchParams({ q });
+      const rows = await api.get<DocenteAviso[]>(`/solicitudes/docentes?${qs.toString()}`);
+      return Array.isArray(rows) ? rows : [];
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("Error en buscarDocentes:", error);
+      return [];
+    }
+  },
+
+  // Enlace del correo al docente: sin sesión (el token del enlace es la autorización)
+  async getAviso(token: string): Promise<{ aviso?: AvisoDocente; error?: string }> {
+    try {
+      const aviso = await api.get<AvisoDocente>(`/solicitudes/aviso/${encodeURIComponent(token)}`, {
+        skipAuth: true,
+      });
+      return { aviso };
+    } catch (error) {
+      unstable_rethrow(error);
+      return { error: (error as Error)?.message || "No se pudo leer el pedido" };
+    }
+  },
+
+  async responderAviso(
+    token: string,
+    estado: "A" | "R",
+    motivoRechazo?: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      await api.post(
+        `/solicitudes/aviso/${encodeURIComponent(token)}`,
+        { estado, motivo_rechazo: motivoRechazo },
+        { skipAuth: true },
+      );
+      return { ok: true };
+    } catch (error) {
+      unstable_rethrow(error);
+      return { ok: false, error: (error as Error)?.message || "No se pudo registrar la respuesta" };
     }
   },
 
@@ -99,7 +193,7 @@ export const justificacionesService = {
 
   async actualizarSolicitud(
     id: number | string,
-    payload: { estado?: string; observacion?: string; motivo_cancelacion?: string }
+    payload: { estado?: string; observacion?: string; motivo_cancelacion?: string; motivo_rechazo?: string }
   ): Promise<{ ok: boolean; error?: string }> {
     try {
       await api.put(`/solicitudes/justificacion/${id}`, payload);

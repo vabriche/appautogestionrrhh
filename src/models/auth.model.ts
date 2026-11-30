@@ -19,7 +19,7 @@ export interface LoginResponse {
   apellido: string | null;
   condicion: number | null; // 1: Docente, 2: No Docente
   area: string | null;
-  encargado_area: string | null; // "N", "S", "T"
+  encargado_area: string | null; // "N", "S", "T", "A"
   token?: string;
 }
 
@@ -32,7 +32,7 @@ export interface AuthUser {
   apellido: string;
   condicion: number; // 1: Docente, 2: No Docente
   area: string;
-  encargadoArea: string; // "N", "S", "T"
+  encargadoArea: string; // "N", "S", "T", "A"
 }
 
 /**

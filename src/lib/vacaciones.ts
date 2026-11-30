@@ -4,15 +4,24 @@ import type { EstadoSaldo, EstadoTramo, TipoTramo, TramoVacaciones } from "@/mod
 export const MOTIVOS_NORMA: Record<string, string> = {
   INICIO_NO_HABIL: "La licencia empieza un día no laborable",
   POST_VENCIMIENTO: "El saldo de este periodo está vencido",
-  INICIO_ANTES_VENTANA: "Empieza antes de la fecha habitual",
-  REINTEGRO_POSTERIOR: "El reintegro es posterior al general",
-  PARCIAL: "No toma todos los días que le corresponden",
+  INICIO_ANTES_VENTANA: "Comienza antes de la fecha preestablecida",
+  REINTEGRO_POSTERIOR: "Termina después de la fecha preestablecida (reintegro posterior al general)",
+  PARCIAL: "Deja saldo: no toma todos los días que le corresponden",
   COMPENSACION: "Tramo por compensación",
   POST_COMPENSACION: "Resto de licencia después de una compensación",
 };
 
 export const textoMotivoNorma = (codigo: string): string =>
   MOTIVOS_NORMA[codigo.trim()] ?? codigo;
+
+/** Excepciones por las que el jefe tiene que escribir una observación al dar el visto bueno. */
+export const EXCEPCIONES_CON_OBSERVACION = ["INICIO_ANTES_VENTANA", "REINTEGRO_POSTERIOR", "PARCIAL"];
+
+/** Códigos de excepción (de la simulación o de motivos_norma "A,B") que piden observación del jefe. */
+export const excepcionesDe = (motivos?: string | string[] | null): string[] =>
+  (Array.isArray(motivos) ? motivos : (motivos ?? "").split(","))
+    .map((m) => m.trim())
+    .filter((m) => EXCEPCIONES_CON_OBSERVACION.includes(m));
 
 export const TIPOS_TRAMO: Record<TipoTramo, string> = {
   principal: "Principal",

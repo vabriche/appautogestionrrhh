@@ -9,15 +9,17 @@ import {
   MdAccessTime,
   MdSupervisorAccount,
   MdDescription,
+  MdPerson,
 } from "react-icons/md";
 import { logoutAction, getAuthUserAction } from "@/controllers/auth.controller";
-import { esEncargado } from "@/lib/roles";
+import { esDocente, esEncargado } from "@/lib/roles";
 import type { AuthUser } from "@/models";
 
 interface SubNavItem {
   name: string;
   path: string;
   roles?: string[];
+  ocultarDocentes?: boolean;
 }
 
 interface NavDropdownSection {
@@ -58,8 +60,14 @@ const navDropdowns: NavDropdownSection[] = [
     icon: <MdDescription size={18} />,
     items: [
       { name: "Solicitud Justificación Inasistencia", path: "/tramites" },
-      { name: "Pedido Licencia Anual (Vacaciones)", path: "/tramites/vacaciones" },
+      { name: "Pedido Licencia Anual (Vacaciones)", path: "/tramites/vacaciones", ocultarDocentes: true },
     ],
+  },
+  {
+    id: "misdatos",
+    name: "Mis Datos",
+    icon: <MdPerson size={18} />,
+    items: [{ name: "Datos Personales", path: "/datos-personales" }],
   },
 ];
 
@@ -76,6 +84,7 @@ const Sidebar: React.FC<SidebarProps> = ({ setIsSideBarOpen }) => {
     asistencia: false,
     tramites: false,
     supervision: false,
+    misdatos: false,
   });
 
   useEffect(() => {
@@ -108,12 +117,19 @@ const Sidebar: React.FC<SidebarProps> = ({ setIsSideBarOpen }) => {
     router.refresh();
   };
 
-  const visibleSections = navDropdowns.filter((section) => {
-    if (section.id === "supervision" && !esEncargado(user?.encargadoArea)) {
-      return false;
-    }
-    return true;
-  });
+  const docente = esDocente(user?.condicion);
+  const visibleSections = navDropdowns
+    .filter((section) => {
+      if (section.id === "supervision" && !esEncargado(user?.encargadoArea)) {
+        return false;
+      }
+      return true;
+    })
+    // Los docentes no tienen el pedido de licencia anual
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !(docente && item.ocultarDocentes)),
+    }));
 
   return (
     <aside className="fixed top-0 left-0 w-72 max-w-[85vw] h-screen bg-fce-cream-light border-r border-fce-gold/30 z-[9999] flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-150">

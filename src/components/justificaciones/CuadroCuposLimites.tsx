@@ -2,12 +2,18 @@
 
 import React from "react";
 import type { ReglaCupo } from "@/lib/limitesJustificaciones";
+import type { CupoJustificacion } from "@/models";
 
 interface CuadroCuposLimitesProps {
   reglaActiva?: ReglaCupo | null;
+  // Lo que lleva usado el agente para el motivo y las fechas elegidas
+  cupo?: CupoJustificacion | null;
+  consultando?: boolean;
 }
 
-export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaActiva }) => {
+export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaActiva, cupo, consultando }) => {
+  const anio = cupo?.anio;
+  const mes = cupo?.mes;
   return (
     <div className="p-4 bg-fce-cream/40 border border-fce-gold/50 rounded-xl space-y-2">
       <div className="flex items-center gap-2 text-fce-maroon font-semibold text-sm">
@@ -27,6 +33,24 @@ export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaAct
           <span className="font-semibold">Estudio:</span> 28 anuales (máx. 5 por examen)
         </li>
       </ul>
+      {reglaActiva && (consultando || anio) && (
+        <p className="pl-6 text-xs text-gray-700">
+          {consultando || !anio ? (
+            "Consultando lo que ya pediste..."
+          ) : (
+            <>
+              <span className="font-semibold">Ya pediste o tomaste:</span> {anio.usados} de {anio.maximo} en{" "}
+              {anio.anio} (te quedan {Math.max(0, anio.maximo - anio.usados)})
+              {mes && (
+                <>
+                  {" · "}
+                  {mes.usados} de {mes.maximo} en {mes.nombre} (te quedan {Math.max(0, mes.maximo - mes.usados)})
+                </>
+              )}
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 };

@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getAuthUserAction } from "@/controllers/auth.controller";
 import type { AuthUser, SupervisionRegistro } from "@/models";
-import { esEncargado } from "@/lib/roles";
+import { esEncargado, normalizarEncargadoArea } from "@/lib/roles";
+import { getAreasAction } from "@/controllers/justificaciones.controller";
 import { getSupervisionRegistrosAction } from "@/controllers/supervision.controller";
 import { SupervisionFilters, SupervisionTable } from "@/components/supervision";
+import { ResumenPersona } from "@/components/supervision/ResumenPersona";
 import { AREAS_FCE } from "@/constants";
 
 const SupervisionView = () => {
@@ -16,11 +18,25 @@ const SupervisionView = () => {
 
   // Filtros
   const [area, setArea] = useState("");
+  // Encargado A: áreas asignadas (null para S y T)
+  const [areasAsignadas, setAreasAsignadas] = useState<string[] | null>(null);
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
 
   const [registros, setRegistros] = useState<SupervisionRegistro[]>([]);
   const [loading, setLoading] = useState(false);
+  // Filtro por persona sobre lo ya traído del área ("" = todas)
+  const [persona, setPersona] = useState("");
+
+  // Personas presentes en los registros, ordenadas por apellido
+  const personas = Array.from(
+    new Map(registros.map((r) => [String(r.legajo), r.apellido || ""])).entries(),
+  )
+    .map(([legajo, apellido]) => ({ legajo, apellido }))
+    .sort((a, b) => a.apellido.localeCompare(b.apellido, "es"));
+  const registrosVisibles = persona
+    ? registros.filter((r) => String(r.legajo) === persona)
+    : registros;
 
   useEffect(() => {
     setMounted(true);
@@ -39,9 +55,17 @@ const SupervisionView = () => {
         if (!esEncargado(u.encargadoArea)) {
           router.push("/asistencia");
         } else {
-          // Si es S (solo su area), setea su area. Si es T, setea la primera de la lista por defecto.
-          const initialArea = u.encargadoArea === "S" ? u.area : AREAS_FCE[0];
-          setArea(initialArea || "");
+          // S: su área. T: la primera de la lista. A: la primera de sus áreas asignadas.
+          const rol = normalizarEncargadoArea(u.encargadoArea);
+          if (rol === "A") {
+            getAreasAction().then((asignadas) => {
+              setAreasAsignadas(asignadas);
+              setArea(asignadas[0] ?? "");
+            });
+          } else {
+            const initialArea = rol === "S" ? u.area : AREAS_FCE[0];
+            setArea(initialArea || "");
+          }
         }
       }
     });
@@ -53,6 +77,8 @@ const SupervisionView = () => {
     try {
       const data = await getSupervisionRegistrosAction(area, fechaInicio, fechaFin);
       setRegistros(data);
+      // Se mantiene la persona elegida si sigue apareciendo en la nueva búsqueda
+      if (persona && !data.some((r) => String(r.legajo) === persona)) setPersona("");
     } catch (e) {
       console.error(e);
     } finally {
@@ -61,7 +87,7 @@ const SupervisionView = () => {
   };
 
   const handleExport = () => {
-    if (registros.length === 0) return;
+    if (registrosVisibles.length === 0) return;
 
     const headers = [
       "area",
@@ -75,7 +101,7 @@ const SupervisionView = () => {
       '"nroregistro"',
     ].join(",");
 
-    const rows = registros.map((r) => {
+    const rows = registrosVisibles.map((r) => {
       // Area va sin comillas. Si r.area no existe, usamos el state `area`.
       // Como el area tiene espacios, se deben reemplazar por underscores.
       const areaName = (r.area || area).replace(/ /g, "_");
@@ -110,7 +136,7 @@ const SupervisionView = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `supervision_${area.replace(/ /g, "_")}_${fechaInicio}_${fechaFin}.csv`;
+    link.download = `supervision_${area.replace(/ /g, "_")}${persona ? `_${persona}` : ""}_${fechaInicio}_${fechaFin}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -131,18 +157,28 @@ const SupervisionView = () => {
               setFechaInicio={setFechaInicio}
               fechaFin={fechaFin}
               setFechaFin={setFechaFin}
+              persona={persona}
+              setPersona={setPersona}
+              personas={personas}
               onSearch={handleSearch}
               onExport={handleExport}
-              isTotalAdmin={user.encargadoArea === "T"}
+              isTotalAdmin={normalizarEncargadoArea(user.encargadoArea) === "T"}
+              areasAsignadas={areasAsignadas ?? undefined}
               userArea={user.area}
               loading={loading}
-              hasData={registros.length > 0}
+              hasData={registrosVisibles.length > 0}
             />
           </div>
 
           {/* Columna Derecha: Tabla (Aprox 2/3) */}
-          <div className="w-full lg:w-2/3 xl:w-3/4 h-[800px]">
-            <SupervisionTable registros={registros} loading={loading} />
+          <div className="w-full lg:w-2/3 xl:w-3/4 flex flex-col gap-4">
+            {/* Resumen solo con una persona elegida */}
+            {persona && !loading && registrosVisibles.length > 0 && (
+              <ResumenPersona registros={registrosVisibles} />
+            )}
+            <div className="h-[800px]">
+              <SupervisionTable registros={registrosVisibles} loading={loading} />
+            </div>
           </div>
         </div>
       </div>

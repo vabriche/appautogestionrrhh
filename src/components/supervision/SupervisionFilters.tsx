@@ -10,9 +10,15 @@ interface SupervisionFiltersProps {
   setFechaInicio: (v: string) => void;
   fechaFin: string;
   setFechaFin: (v: string) => void;
+  // Filtro por persona (legajo; "" = todas) sobre los registros ya traídos
+  persona: string;
+  setPersona: (v: string) => void;
+  personas: { legajo: string; apellido: string }[];
   onSearch: () => void;
   onExport: () => void;
   isTotalAdmin: boolean;
+  // Encargado A: sus áreas asignadas (con guiones bajos, como en agentes.area)
+  areasAsignadas?: string[];
   userArea: string;
   loading: boolean;
   hasData: boolean;
@@ -25,9 +31,13 @@ export const SupervisionFilters: React.FC<SupervisionFiltersProps> = ({
   setFechaInicio,
   fechaFin,
   setFechaFin,
+  persona,
+  setPersona,
+  personas,
   onSearch,
   onExport,
   isTotalAdmin,
+  areasAsignadas,
   userArea,
   loading,
   hasData,
@@ -45,7 +55,7 @@ export const SupervisionFilters: React.FC<SupervisionFiltersProps> = ({
           <select
             value={area}
             onChange={(e) => setArea(e.target.value)}
-            disabled={!isTotalAdmin || loading}
+            disabled={(!isTotalAdmin && !areasAsignadas?.length) || loading}
             className="w-full h-11 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-800 text-sm focus:ring-2 focus:ring-fce-gold focus:border-fce-gold outline-none disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isTotalAdmin ? (
@@ -54,6 +64,16 @@ export const SupervisionFilters: React.FC<SupervisionFiltersProps> = ({
                   {a}
                 </option>
               ))
+            ) : areasAsignadas ? (
+              areasAsignadas.length === 0 ? (
+                <option value="">Sin áreas asignadas</option>
+              ) : (
+                areasAsignadas.map((a) => (
+                  <option key={a} value={a}>
+                    {a.replace(/_/g, " ")}
+                  </option>
+                ))
+              )
             ) : (
               <option value={userArea}>{userArea}</option>
             )}
@@ -99,6 +119,28 @@ export const SupervisionFilters: React.FC<SupervisionFiltersProps> = ({
             className="w-full h-11 px-3 border border-gray-300 rounded-lg bg-white text-gray-800 text-sm focus:ring-2 focus:ring-fce-gold focus:border-fce-gold outline-none"
           />
         </div>
+
+        {/* Persona: aparece cuando ya se muestra la tabla del área */}
+        {personas.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-semibold text-gray-900">
+              Persona
+            </label>
+            <select
+              value={persona}
+              onChange={(e) => setPersona(e.target.value)}
+              disabled={loading}
+              className="w-full h-11 px-3 border border-gray-300 rounded-lg bg-white text-gray-800 text-sm focus:ring-2 focus:ring-fce-gold focus:border-fce-gold outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <option value="">Todas ({personas.length})</option>
+              {personas.map((p) => (
+                <option key={p.legajo} value={p.legajo}>
+                  {p.apellido ? `${p.apellido} (${p.legajo})` : p.legajo}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="p-6 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-gray-50/50 rounded-b-xl">

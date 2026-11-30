@@ -6,7 +6,10 @@ import { getTramosJefeAction, vistoBuenoTramoAction } from "@/controllers/vacaci
 import { getAreasAction } from "@/controllers/justificaciones.controller";
 import { getAuthUserAction } from "@/controllers/auth.controller";
 import { showToast, ConfirmModal } from "@/components/ui";
-import { estadoTramo, formatearFecha, TIPOS_TRAMO } from "@/lib/vacaciones";
+import { estadoTramo, excepcionesDe, formatearFecha, textoMotivoNorma, TIPOS_TRAMO } from "@/lib/vacaciones";
+import { eligeArea } from "@/lib/roles";
+import { FiltroPersona, personasDe } from "./FiltroPersona";
+import { avisarCambioPendientes } from "@/lib/pendientes";
 
 // P: pedidos abiertos (sin visto bueno, o con visto bueno esperando a RRHH: ahí se puede quitar),
 // V: con visto bueno (pendiente de RRHH o ya resuelto), R: rechazados, T: todos
@@ -52,6 +55,7 @@ export const LicenciaAnualJefeList: React.FC = () => {
   const [tramos, setTramos] = useState<TramoJefe[]>([]);
   const [loading, setLoading] = useState(false);
   const [filtro, setFiltro] = useState<FiltroVisto>("P");
+  const [persona, setPersona] = useState(""); // legajo; "" = todas
   const [confirm, setConfirm] = useState<{ tramo: TramoJefe | null; accion: AccionJefeTramo }>({
     tramo: null,
     accion: "aprobar",
@@ -68,7 +72,8 @@ export const LicenciaAnualJefeList: React.FC = () => {
     (async () => {
       const u = await getAuthUserAction();
       setUser(u);
-      if (u?.encargadoArea === "T") setAreas(await getAreasAction());
+      // T elige entre todas las áreas, A entre las que tiene asignadas
+      if (eligeArea(u?.encargadoArea)) setAreas(await getAreasAction());
       await loadTramos("TODAS");
     })();
   }, []);
@@ -87,10 +92,15 @@ export const LicenciaAnualJefeList: React.FC = () => {
       showToast("Indicá el motivo del rechazo", "warning");
       return;
     }
+    if (accion === "aprobar" && excepcionesDe(tramo.motivos_norma).length > 0 && !motivo.trim()) {
+      showToast("El pedido tiene excepciones: escribí una observación", "warning");
+      return;
+    }
     cerrarConfirm();
     setLoading(true);
     const res = await vistoBuenoTramoAction(tramo.id, accion, motivo.trim() || undefined);
     if (res.ok) {
+      avisarCambioPendientes();
       showToast(TEXTOS_ACCION[accion].ok, "success");
       await loadTramos(selectedArea);
     } else {
@@ -99,16 +109,21 @@ export const LicenciaAnualJefeList: React.FC = () => {
     }
   };
 
-  const visibles = tramos.filter((t) => cumpleFiltro(t, filtro));
+  // Las personas salen de todo lo traído (no solo del estado elegido)
+  const personas = personasDe(tramos);
+  const visibles = tramos.filter(
+    (t) => cumpleFiltro(t, filtro) && (!persona || String(t.legajo) === persona),
+  );
 
   return (
     <div className="flex flex-col space-y-4 w-full bg-white p-6 rounded-xl shadow-sm border border-gray-100">
       <div className="flex flex-col sm:flex-row gap-2 mb-4">
-        {user?.encargadoArea === "T" && (
+        {eligeArea(user?.encargadoArea) && (
           <select
             value={selectedArea}
             onChange={(e) => {
               setSelectedArea(e.target.value);
+              setPersona("");
               loadTramos(e.target.value);
             }}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-fce-gold outline-none"
@@ -116,7 +131,7 @@ export const LicenciaAnualJefeList: React.FC = () => {
             <option value="TODAS">Todas las áreas</option>
             {areas.map((a) => (
               <option key={a} value={a}>
-                {a}
+                {a.replace(/_/g, " ")}
               </option>
             ))}
           </select>
@@ -131,6 +146,7 @@ export const LicenciaAnualJefeList: React.FC = () => {
           <option value="R">Rechazados</option>
           <option value="T">Todos</option>
         </select>
+        <FiltroPersona value={persona} onChange={setPersona} personas={personas} />
       </div>
 
       {loading ? (
@@ -139,7 +155,9 @@ export const LicenciaAnualJefeList: React.FC = () => {
         </div>
       ) : visibles.length === 0 ? (
         <div className="text-center py-10 bg-gray-50 rounded-lg border border-gray-100">
-          <p className="text-gray-500 font-medium">No hay pedidos de licencia anual en este estado.</p>
+          <p className="text-gray-500 font-medium">
+            {persona ? "Esta persona no tiene pedidos en este estado." : "No hay pedidos de licencia anual en este estado."}
+          </p>
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -152,6 +170,12 @@ export const LicenciaAnualJefeList: React.FC = () => {
                 <th className="px-4 py-4 font-semibold">Último día</th>
                 <th className="px-4 py-4 font-semibold">Reintegro</th>
                 <th className="px-4 py-4 font-semibold">Días</th>
+                <th
+                  className="px-4 py-4 font-semibold"
+                  title="Días que le quedan en el periodo, ya descontados los pedidos pendientes y aprobados"
+                >
+                  Saldo
+                </th>
                 <th className="px-4 py-4 font-semibold">Estado</th>
                 <th className="px-4 py-4 font-semibold text-center">Acciones</th>
               </tr>
@@ -177,11 +201,29 @@ export const LicenciaAnualJefeList: React.FC = () => {
                     <td className="px-4 py-3 text-gray-800">{formatearFecha(t.fecha_fin_computo)}</td>
                     <td className="px-4 py-3 text-gray-800">{formatearFecha(t.fecha_reintegro)}</td>
                     <td className="px-4 py-3 text-gray-800">{t.dias_computados}</td>
+                    <td className="px-4 py-3">
+                      {t.saldo == null ? (
+                        <span className="text-gray-400">-</span>
+                      ) : (
+                        <>
+                          <p className={`font-semibold ${t.saldo > 0 ? "text-gray-800" : "text-gray-500"}`}>
+                            {t.saldo} días
+                          </p>
+                          {t.dias_corresponden != null && (
+                            <p className="text-xs text-gray-500">de {t.dias_corresponden}</p>
+                          )}
+                        </>
+                      )}
+                    </td>
                     <td className="px-4 py-3 space-y-1">
                       <span className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border ${estado.className}`}>
                         {estado.label}
                       </span>
+                      {excepcionesDe(t.motivos_norma).map((m) => (
+                        <p key={m} className="text-xs text-amber-700">• {textoMotivoNorma(m)}</p>
+                      ))}
                       {t.observacion && <p className="text-xs text-gray-600">Obs.: {t.observacion}</p>}
+                      {t.vb_jefe_obs && <p className="text-xs text-gray-600">Obs. visto bueno: {t.vb_jefe_obs}</p>}
                       {t.estado === "rechazado" && t.motivo_autoriz && (
                         <p className="text-xs text-gray-600">Motivo: {t.motivo_autoriz}</p>
                       )}
@@ -245,6 +287,25 @@ export const LicenciaAnualJefeList: React.FC = () => {
             placeholder="Motivo del rechazo (obligatorio)"
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-fce-gold outline-none"
           />
+        )}
+        {/* Con excepciones, el visto bueno se da con una observación que ve Dirección de Personal */}
+        {confirm.accion === "aprobar" && confirm.tramo && excepcionesDe(confirm.tramo.motivos_norma).length > 0 && (
+          <div className="space-y-2">
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+              <p className="font-semibold mb-0.5">El pedido tiene excepciones:</p>
+              {excepcionesDe(confirm.tramo.motivos_norma).map((m) => (
+                <p key={m}>• {textoMotivoNorma(m)}</p>
+              ))}
+            </div>
+            <textarea
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              maxLength={255}
+              rows={3}
+              placeholder="Observación (obligatoria): por qué das el visto bueno"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-fce-gold outline-none"
+            />
+          </div>
         )}
       </ConfirmModal>
     </div>

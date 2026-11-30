@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { FiltroPersona, type PersonaOpcion } from "./FiltroPersona";
 
 interface SupervisionJustificacionesFiltersProps {
   isTitular: boolean;
@@ -9,6 +10,9 @@ interface SupervisionJustificacionesFiltersProps {
   onAreaChange: (area: string) => void;
   filterEstado: string;
   onFilterEstadoChange: (estado: string) => void;
+  persona: string;
+  onPersonaChange: (legajo: string) => void;
+  personas: PersonaOpcion[];
 }
 
 export const SupervisionJustificacionesFilters: React.FC<
@@ -20,10 +24,13 @@ export const SupervisionJustificacionesFilters: React.FC<
   onAreaChange,
   filterEstado,
   onFilterEstadoChange,
+  persona,
+  onPersonaChange,
+  personas,
 }) => {
   return (
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {isTitular && (
           <select
             value={selectedArea}
@@ -33,7 +40,7 @@ export const SupervisionJustificacionesFilters: React.FC<
             <option value="TODAS">Todas las áreas</option>
             {areas.map((a) => (
               <option key={a} value={a}>
-                {a}
+                {a.replace(/_/g, " ")}
               </option>
             ))}
           </select>
@@ -52,6 +59,8 @@ export const SupervisionJustificacionesFilters: React.FC<
           <option value="G">Gestionadas</option>
           <option value="T">Todos los estados</option>
         </select>
+
+        <FiltroPersona value={persona} onChange={onPersonaChange} personas={personas} />
       </div>
     </div>
   );

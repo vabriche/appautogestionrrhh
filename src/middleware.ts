@@ -4,7 +4,7 @@ import { AUTH_COOKIE, USER_COOKIE } from "@/lib/config";
 import { esEncargado } from "@/lib/roles";
 
 // Rutas protegidas que requieren sesión activa
-const PROTECTED_PREFIXES = ["/asistencia", "/supervision", "/tramites", "/home"];
+const PROTECTED_PREFIXES = ["/asistencia", "/supervision", "/tramites", "/home", "/datos-personales"];
 
 // El JWT vencido (o ilegible) cuenta como sin sesión. Solo se lee el "exp" del payload: la firma la
 // verifica el backend. Sin esto, con la cookie viva y el token vencido, el backend responde 401, la app

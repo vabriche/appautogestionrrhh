@@ -5,14 +5,41 @@ import type {
   Motivo,
   SolicitudJustificacion,
   CrearSolicitudPayload,
+  CupoJustificacion,
+  DocenteAviso,
 } from "@/models";
 import { getAuthUserAction } from "./auth.controller";
-import { esEncargado } from "@/lib/roles";
+import { esEncargado, normalizarEncargadoArea } from "@/lib/roles";
 
 export async function getMotivosAction(): Promise<Motivo[]> {
   const user = await getAuthUserAction();
   if (!user) return [];
   return justificacionesService.getMotivos();
+}
+
+export async function getFeriadosAction(): Promise<{ fecha: string; descripcion: string | null }[]> {
+  const user = await getAuthUserAction();
+  if (!user) return [];
+  return justificacionesService.getFeriados();
+}
+
+/** Cupo del motivo para el pedido del usuario autenticado (el legajo sale de la sesión). */
+export async function getCupoJustificacionAction(
+  codina: string,
+  fechaInicio: string,
+  fechaFin: string,
+): Promise<CupoJustificacion | null> {
+  const user = await getAuthUserAction();
+  if (!user) return null;
+  return justificacionesService.getCupo(String(user.legajo), codina, fechaInicio, fechaFin);
+}
+
+/** Docentes para avisar del pedido (sin el propio usuario). */
+export async function buscarDocentesAction(q: string): Promise<DocenteAviso[]> {
+  const user = await getAuthUserAction();
+  if (!user) return [];
+  const docentes = await justificacionesService.buscarDocentes(q);
+  return docentes.filter((d) => d.legajo !== String(user.legajo));
 }
 
 export async function getMisSolicitudesAction(): Promise<SolicitudJustificacion[]> {
@@ -24,16 +51,22 @@ export async function getMisSolicitudesAction(): Promise<SolicitudJustificacion[
 export async function getSupervisionSolicitudesAction(area?: string): Promise<SolicitudJustificacion[]> {
   const user = await getAuthUserAction();
   if (!user || !esEncargado(user.encargadoArea)) return [];
-  
-  // Si es titular y mandó un área, usar esa; si no, usar la de su usuario. Si es titular y mandó TODAS, usar TODAS.
-  const queryArea = (user.encargadoArea === "T" && area) ? area : user.area;
+
+  // S: siempre su área. T: el área pedida o TODAS. A: el área pedida o TODAS (= todas las suyas).
+  // El backend vuelve a controlar con el token que el área esté a cargo del usuario.
+  const rol = normalizarEncargadoArea(user.encargadoArea);
+  const queryArea = rol === "S" ? user.area : area || (rol === "A" ? "TODAS" : user.area);
   return justificacionesService.getSolicitudesPorArea(String(queryArea));
 }
 
+/** Áreas para el selector: T todas las áreas con agentes, A sus áreas asignadas, S ninguna (tiene la suya). */
 export async function getAreasAction(): Promise<string[]> {
   const user = await getAuthUserAction();
-  if (!user || user.encargadoArea !== "T") return [];
-  return justificacionesService.getAreas();
+  if (!user) return [];
+  const rol = normalizarEncargadoArea(user.encargadoArea);
+  if (rol === "T") return justificacionesService.getAreas();
+  if (rol === "A") return (await justificacionesService.getMisAreas()).areas.map((a) => a.area);
+  return [];
 }
 
 export async function crearSolicitudAction(
@@ -66,7 +99,7 @@ export async function crearSolicitudAction(
 
 export async function actualizarSolicitudAction(
   id: number | string,
-  payload: { estado?: string; observacion?: string; motivo_cancelacion?: string }
+  payload: { estado?: string; observacion?: string; motivo_cancelacion?: string; motivo_rechazo?: string }
 ): Promise<{ ok: boolean; error?: string }> {
   const user = await getAuthUserAction();
   if (!user) return { ok: false, error: "No autorizado" };

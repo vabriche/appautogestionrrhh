@@ -4,10 +4,14 @@ import React, { useState } from "react";
 import { JustificacionesList } from "@/components/supervision/JustificacionesList";
 import { LicenciaAnualJefeList } from "@/components/supervision/LicenciaAnualJefeList";
 
-type Pestania = "justificaciones" | "licencia-anual";
+export type Pestania = "justificaciones" | "licencia-anual";
 
-export default function SupervisionJustificacionesView() {
-  const [pestania, setPestania] = useState<Pestania>("justificaciones");
+export default function SupervisionJustificacionesView({
+  pestaniaInicial = "justificaciones",
+}: {
+  pestaniaInicial?: Pestania;
+}) {
+  const [pestania, setPestania] = useState<Pestania>(pestaniaInicial);
 
   const claseTab = (activa: boolean) =>
     `px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer ${

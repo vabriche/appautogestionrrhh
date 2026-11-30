@@ -19,6 +19,8 @@ import {
   TIPOS_TRAMO,
   formatearFecha,
   formatearFechaConDia,
+  excepcionesDe,
+  textoMotivoNorma,
 } from "@/lib/vacaciones";
 
 interface PedidoVacacionesFormProps {
@@ -281,6 +283,20 @@ export const PedidoVacacionesForm: React.FC<PedidoVacacionesFormProps> = ({
           </div>
         )}
 
+        {/* Excepciones: no impiden el pedido, pero el supervisor tiene que justificarlas */}
+        {!isPreparing && prep && !prep.error && excepcionesDe(prep.motivos).length > 0 && (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+            <p className="font-semibold">Excepciones del pedido</p>
+            <ul className="list-disc pl-5 mt-1 space-y-0.5">
+              {excepcionesDe(prep.motivos).map((m) => (
+                <li key={m}>{textoMotivoNorma(m)}</li>
+              ))}
+            </ul>
+            <p className="text-xs text-amber-800 mt-1.5">
+              Podés pedirlo igual: tu supervisor va a tener que dejar una observación al dar el visto bueno.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">

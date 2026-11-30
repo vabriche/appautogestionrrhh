@@ -57,6 +57,12 @@ export async function modificarTramoVacacionesAction(
   return vacacionesService.modificarTramo(id, payload);
 }
 
+export async function cancelarTramoVacacionesAction(id: number): Promise<{ ok: boolean; error?: string }> {
+  const user = await getAuthUserAction();
+  if (!user) return { ok: false, error: "No autorizado" };
+  return vacacionesService.cancelarTramo(id);
+}
+
 export async function getTramosJefeAction(area: string): Promise<TramoJefe[]> {
   const user = await getAuthUserAction();
   if (!user || !esEncargado(user.encargadoArea)) return [];

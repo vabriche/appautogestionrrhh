@@ -42,7 +42,6 @@ export const SupervisionJustificacionesTable: React.FC<
           <tr>
             <th className="px-4 py-4 font-semibold whitespace-nowrap">Fecha Creada</th>
             <th className="px-4 py-4 font-semibold">Agente</th>
-            <th className="px-4 py-4 font-semibold">Tipo</th>
             <th className="px-4 py-4 font-semibold">Motivo</th>
             <th className="px-4 py-4 font-semibold">Período Solicitado</th>
             <th className="px-4 py-4 font-semibold">Observación</th>
@@ -60,9 +59,6 @@ export const SupervisionJustificacionesTable: React.FC<
               </td>
               <td className="px-4 py-3 text-gray-800 whitespace-nowrap font-medium">
                 {sol.apellido || sol.legajo}
-              </td>
-              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                {sol.tipo === "I" ? "Inasistencia" : "Licencia"}
               </td>
               <td className="px-4 py-3 text-gray-600 min-w-[150px]">
                 {OBTENER_LABEL_MOTIVO(sol.codina) || sol.motivoDesc || sol.codina}
@@ -94,7 +90,7 @@ export const SupervisionJustificacionesTable: React.FC<
                       {sol.observacion}
                     </p>
                   ) : (
-                    !sol.motivo_cancelacion && <span className="text-gray-400">—</span>
+                    !sol.motivo_cancelacion && !sol.motivo_rechazo && <span className="text-gray-400">—</span>
                   )}
                   {sol.motivo_cancelacion && (
                     <div className="p-2 bg-red-50 border border-red-200/80 rounded-lg text-xs text-red-800">
@@ -104,6 +100,19 @@ export const SupervisionJustificacionesTable: React.FC<
                       <span className="whitespace-pre-wrap break-words">
                         {sol.motivo_cancelacion}
                       </span>
+                    </div>
+                  )}
+                  {sol.legajo_aviso && (
+                    <p className="text-xs text-gray-600">
+                      Aviso a: <span className="font-medium">{sol.aviso_apellido || `Legajo ${sol.legajo_aviso}`}</span>
+                    </p>
+                  )}
+                  {sol.motivo_rechazo && (
+                    <div className="p-2 bg-red-50 border border-red-200/80 rounded-lg text-xs text-red-800">
+                      <span className="font-semibold block text-[11px] uppercase tracking-wider text-red-900 mb-0.5">
+                        Motivo Rechazo:
+                      </span>
+                      <span className="whitespace-pre-wrap break-words">{sol.motivo_rechazo}</span>
                     </div>
                   )}
                 </div>

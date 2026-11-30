@@ -1,8 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import type { Motivo } from "@/models";
-import { getMotivosAction, crearSolicitudAction } from "@/controllers/justificaciones.controller";
+import type { CupoJustificacion, DocenteAviso, Motivo } from "@/models";
+import {
+  getMotivosAction,
+  crearSolicitudAction,
+  getFeriadosAction,
+  getCupoJustificacionAction,
+} from "@/controllers/justificaciones.controller";
+import { getAuthUserAction } from "@/controllers/auth.controller";
+import { esDocente } from "@/lib/roles";
 import { showToast } from "@/components/ui";
 import { MOTIVOS_HABILITADOS } from "@/constants";
 import { requiereDocumentoJustificativo } from "@/lib/motivosDoc";
@@ -10,6 +17,10 @@ import { obtenerReglaCupo } from "@/lib/limitesJustificaciones";
 import { CuadroCuposLimites } from "./CuadroCuposLimites";
 import { PeriodoFechasSelector } from "./PeriodoFechasSelector";
 import { AdjuntarDocumentoField } from "./AdjuntarDocumentoField";
+import { BuscadorDocenteAviso } from "./BuscadorDocenteAviso";
+
+// Pedidos de docentes: se habilitan cuando esté terminado el aviso por correo (n8n + Gmail)
+const PEDIDOS_DOCENTES_HABILITADOS = false;
 
 interface CrearSolicitudFormProps {
   onSuccess: () => void;
@@ -23,18 +34,49 @@ const getHoyLocalISO = (): string => {
   return `${year}-${month}-${day}`;
 };
 
-// Días hábiles del período: no cuenta sábados ni domingos (el backend calcula lo mismo)
-const calcularDias = (inicio: string, fin: string): number => {
+// Feriados cargados: fecha aaaa-mm-dd → descripción
+type Feriados = Map<string, string>;
+
+// Días hábiles: lunes a viernes que no son feriado (el backend calcula lo mismo al registrar)
+const isoLocal = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const esHabil = (d: Date, feriados: Feriados) =>
+  d.getDay() !== 0 && d.getDay() !== 6 && !feriados.has(isoLocal(d));
+
+/** Primer día hábil en o después de `iso`. */
+const proximoHabil = (iso: string, feriados: Feriados): string => {
+  const d = new Date(iso + "T00:00:00");
+  for (let i = 0; i < 31 && !esHabil(d, feriados); i++) d.setDate(d.getDate() + 1);
+  return isoLocal(d);
+};
+
+const calcularDias = (inicio: string, fin: string, feriados: Feriados): number => {
   if (!inicio || !fin || fin < inicio) return 1;
   const d = new Date(inicio + "T00:00:00");
   const hasta = new Date(fin + "T00:00:00");
   let dias = 0;
   while (d <= hasta) {
-    const dow = d.getDay();
-    if (dow !== 0 && dow !== 6) dias++;
+    if (esHabil(d, feriados)) dias++;
     d.setDate(d.getDate() + 1);
   }
   return dias;
+};
+
+const vista = (iso: string) => iso.split("-").reverse().join("/");
+
+// Las fechas Desde y Hasta no pueden ser sábado, domingo ni feriado. El período sí puede
+// abarcarlos: viernes a lunes cuenta 2 días hábiles. (La fecha en que se hace el pedido no importa.)
+const errorFecha = (campo: "Desde" | "Hasta", iso: string, feriados: Feriados): string | null => {
+  if (!iso) return null;
+  const d = new Date(iso + "T00:00:00");
+  if (d.getDay() === 0 || d.getDay() === 6) {
+    return `La fecha ${campo} (${vista(iso)}) cae ${d.getDay() === 0 ? "domingo" : "sábado"}. Elegí un día hábil.`;
+  }
+  if (feriados.has(iso)) {
+    const desc = feriados.get(iso);
+    return `La fecha ${campo} (${vista(iso)}) es feriado${desc ? `: ${desc}` : ""}. Elegí un día hábil.`;
+  }
+  return null;
 };
 
 export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSuccess }) => {
@@ -47,26 +89,66 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
   const [fechaFin, setFechaFin] = useState(getHoyLocalISO());
   const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feriados, setFeriados] = useState<Feriados>(new Map());
+  // Si el que pide es docente, elige otro docente al que se le avisa por correo
+  const [esDocenteUsuario, setEsDocenteUsuario] = useState(false);
+  const [docenteAviso, setDocenteAviso] = useState<DocenteAviso | null>(null);
+  // Cupo consultado al backend, con la clave (motivo+fechas) a la que corresponde
+  const [cupoConsultado, setCupoConsultado] = useState<{ clave: string; cupo: CupoJustificacion | null } | null>(null);
 
   const motivoSeleccionado = motivos.find((m) => String(m.codina) === String(codina));
   const exigeDoc = requiereDocumentoJustificativo(motivoSeleccionado?.Motivo, codina);
   const reglaActiva = obtenerReglaCupo(motivoSeleccionado?.Motivo, codina);
-  const cantDias = calcularDias(fechaInicio, fechaFin);
+  const cantDias = calcularDias(fechaInicio, fechaFin, feriados);
+
+  const errFecha = errorFecha("Desde", fechaInicio, feriados) ?? errorFecha("Hasta", fechaFin, feriados);
+  // Con cupo (razones particulares, excepcionales, estudio) se consulta cuánto lleva usado en el
+  // año y en el mes: así el error aparece antes de enviar (el backend controla lo mismo al registrar)
+  const claveCupo =
+    reglaActiva && codina && fechaInicio && fechaFin && !errFecha && cantDias > 0
+      ? `${codina}|${fechaInicio}|${fechaFin}`
+      : null;
+  const cupo = claveCupo && cupoConsultado?.clave === claveCupo ? cupoConsultado.cupo : null;
+  const consultandoCupo = !!claveCupo && cupoConsultado?.clave !== claveCupo;
+
+  useEffect(() => {
+    if (!claveCupo) return;
+    const [cod, desde, hasta] = claveCupo.split("|");
+    const timer = setTimeout(async () => {
+      const res = await getCupoJustificacionAction(cod, desde, hasta);
+      setCupoConsultado({ clave: claveCupo, cupo: res });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [claveCupo]);
 
   const errorLimiteCupo = (() => {
-    if (cantDias === 0) return "El período elegido no incluye días hábiles (solo sábado y/o domingo).";
+    if (errFecha) return errFecha;
+    if (cantDias === 0) return "El período elegido no incluye días hábiles.";
+    if (cupo?.error) return cupo.error;
     if (!reglaActiva || !reglaActiva.maxPorSolicitud) return null;
     if (cantDias > reglaActiva.maxPorSolicitud) {
       if (reglaActiva.tipo === "ESTUDIO") {
         return `Para Estudio el máximo permitido es de ${reglaActiva.maxPorSolicitud} días por examen (has seleccionado ${cantDias} días).`;
       }
-      return `Para ${reglaActiva.nombre} el máximo permitido es de ${reglaActiva.maxPorSolicitud} días por mes (has seleccionado ${cantDias} días).`;
+      return `Para ${reglaActiva.nombre} se pueden pedir hasta ${reglaActiva.maxPorSolicitud} días por solicitud (pediste ${cantDias}).`;
     }
     return null;
   })();
 
   useEffect(() => {
     loadMotivos();
+    getAuthUserAction().then((u) => setEsDocenteUsuario(esDocente(u?.condicion)));
+    getFeriadosAction().then((lista) => {
+      const mapa: Feriados = new Map(lista.map((f) => [f.fecha, f.descripcion ?? ""]));
+      setFeriados(mapa);
+      // Si hoy no es hábil (fin de semana o feriado), se propone el próximo día hábil
+      const hoy = getHoyLocalISO();
+      const sugerida = proximoHabil(hoy, mapa);
+      if (sugerida !== hoy) {
+        setFechaInicio((f) => (f === hoy ? sugerida : f));
+        setFechaFin((f) => (f === hoy ? sugerida : f));
+      }
+    });
   }, []);
 
   const loadMotivos = async () => {
@@ -104,6 +186,11 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
       showToast(errorLimiteCupo, "error");
       return;
     }
+    if (esDocenteUsuario && !PEDIDOS_DOCENTES_HABILITADOS) return;
+    if (esDocenteUsuario && !docenteAviso) {
+      showToast("Elegí el docente al que se le va a avisar del pedido", "error");
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -121,6 +208,7 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
       fecha_inicio: fechaInicio,
       fecha_fin: fechaFin,
       cantidad_dias: cantDias,
+      legajo_aviso: esDocenteUsuario ? docenteAviso?.legajo ?? null : null,
     };
 
     const res = await crearSolicitudAction(payload, file ? formData : undefined);
@@ -131,14 +219,20 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
       } else {
         showToast("Solicitud creada con éxito.", "success");
       }
-      setFechaInicio(getHoyLocalISO());
-      setFechaFin(getHoyLocalISO());
+      // Se vuelve al próximo día hábil (no a hoy: si hoy es feriado o fin de semana marcaría error)
+      const sugerida = proximoHabil(getHoyLocalISO(), feriados);
+      setFechaInicio(sugerida);
+      setFechaFin(sugerida);
       setComunico("N");
       setObservacion("");
       setFile(null);
+      setDocenteAviso(null);
+      setCupoConsultado(null);
       onSuccess();
     } else {
       showToast(res.error || "Ocurrió un error", "error");
+      // Puede haber cambiado lo usado (otra pestaña, RRHH): se vuelve a consultar el cupo
+      setCupoConsultado(null);
     }
     
     setIsSubmitting(false);
@@ -151,7 +245,7 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
       </h2>
 
       {/* Cuadro de Cupos y Límites Legales */}
-      <CuadroCuposLimites reglaActiva={reglaActiva} />
+      <CuadroCuposLimites reglaActiva={reglaActiva} cupo={cupo} consultando={consultandoCupo} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {/* Tipo */}
@@ -164,7 +258,7 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
             className="h-11 px-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-800 text-sm focus:ring-2 focus:ring-fce-gold focus:border-fce-gold outline-none"
           >
             <option value="I">Inasistencia</option>
-            <option value="L">Licencia</option>
+            
           </select>
         </div>
 
@@ -245,10 +339,25 @@ export const CrearSolicitudForm: React.FC<CrearSolicitudFormProps> = ({ onSucces
         />
       )}
 
+      {/* Solo docentes: a quién se le avisa del pedido */}
+      {esDocenteUsuario && <BuscadorDocenteAviso value={docenteAviso} onChange={setDocenteAviso} />}
+
+      {esDocenteUsuario && !PEDIDOS_DOCENTES_HABILITADOS && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+          Las solicitudes de docentes todavía no están habilitadas por Autogestión. Por ahora, hacé el pedido
+          por los medios habituales.
+        </div>
+      )}
+
       <div className="pt-4">
         <button
           type="submit"
-          disabled={isSubmitting || Boolean(errorLimiteCupo)}
+          disabled={
+            isSubmitting ||
+            Boolean(errorLimiteCupo) ||
+            consultandoCupo ||
+            (esDocenteUsuario && (!PEDIDOS_DOCENTES_HABILITADOS || !docenteAviso))
+          }
           className="w-full sm:w-auto px-8 py-3 bg-fce-maroon hover:bg-fce-maroon-dark text-white font-semibold rounded-lg transition-colors disabled:opacity-50"
         >
           {isSubmitting ? "Enviando..." : "Enviar Solicitud"}

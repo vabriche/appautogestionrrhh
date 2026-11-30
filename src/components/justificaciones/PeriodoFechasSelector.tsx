@@ -85,7 +85,7 @@ export const PeriodoFechasSelector: React.FC<PeriodoFechasSelectorProps> = ({
           <p className="text-xs text-gray-500">
             {fechaInicio === fechaFin
               ? `Justificación por 1 jornada (${formatearFechaVista(fechaInicio)})`
-              : `Justificación desde el ${formatearFechaVista(fechaInicio)} hasta el ${formatearFechaVista(fechaFin)} (${cantDias} ${cantDias === 1 ? "día hábil" : "días hábiles"}, sin contar sábados ni domingos)`}
+              : `Justificación desde el ${formatearFechaVista(fechaInicio)} hasta el ${formatearFechaVista(fechaFin)} (${cantDias} ${cantDias === 1 ? "día hábil" : "días hábiles"}, sin contar sábados, domingos ni feriados)`}
           </p>
         )
       )}

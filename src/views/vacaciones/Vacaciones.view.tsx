@@ -102,7 +102,15 @@ export const VacacionesView: React.FC = () => {
                 onCancel={() => setTramoEditando(null)}
               />
             ) : (
-              <MisTramosVacaciones tramos={tramos} loading={loadingTramos} onEditar={setTramoEditando} />
+              <MisTramosVacaciones
+                tramos={tramos}
+                loading={loadingTramos}
+                onEditar={setTramoEditando}
+                onCancelado={() => {
+                  loadResumen();
+                  loadTramos();
+                }}
+              />
             ))}
         </div>
       </div>
