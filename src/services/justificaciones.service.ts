@@ -184,10 +184,10 @@ export const justificacionesService = {
         return { ok: true, id: res.id };
       }
       return { ok: false };
-    } catch (error: any) {
+    } catch (error) {
       unstable_rethrow(error);
       console.error("Error en crearSolicitud:", error);
-      return { ok: false, error: error?.message || "Error al crear la solicitud" };
+      return { ok: false, error: (error as Error)?.message || "Error al crear la solicitud" };
     }
   },
 
@@ -198,12 +198,12 @@ export const justificacionesService = {
     try {
       await api.put(`/solicitudes/justificacion/${id}`, payload);
       return { ok: true };
-    } catch (error: any) {
+    } catch (error) {
       unstable_rethrow(error);
       console.error("Error en actualizarSolicitud:", error);
       return {
         ok: false,
-        error: error?.message || "Error al actualizar la solicitud",
+        error: (error as Error)?.message || "Error al actualizar la solicitud",
       };
     }
   },
