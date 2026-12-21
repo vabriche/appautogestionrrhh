@@ -9,9 +9,12 @@ interface CuadroCuposLimitesProps {
   // Lo que lleva usado el agente para el motivo y las fechas elegidas
   cupo?: CupoJustificacion | null;
   consultando?: boolean;
+  docente?: boolean; // los docentes tienen otros límites
 }
 
-export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaActiva, cupo, consultando }) => {
+const fmt = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+
+export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaActiva, cupo, consultando, docente }) => {
   const anio = cupo?.anio;
   const mes = cupo?.mes;
   return (
@@ -25,12 +28,23 @@ export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaAct
       <ul className="space-y-1.5 text-xs text-gray-700 pl-6 list-disc">
         <li className={reglaActiva?.tipo === "RAZONES_PARTICULARES" ? "font-bold text-fce-maroon" : ""}>
           <span className="font-semibold">Razones particulares con goce:</span> 6 días al año (máx. 2 por mes)
+          {docente && " o 12 medias jornadas (máx. 4 por mes)"}
         </li>
-        <li className={reglaActiva?.tipo === "EXCEPCIONALES" ? "font-bold text-fce-maroon" : ""}>
-          <span className="font-semibold">Excepcionales (Art. 102):</span> 5 días al año (máx. 2 por mes)
-        </li>
+        {docente && (
+          <li className={reglaActiva?.tipo === "RAZONES_PARTICULARES_SIN_GOCE" ? "font-bold text-fce-maroon" : ""}>
+            <span className="font-semibold">Razones particulares sin goce:</span> 6 días al año (máx. 2 por mes)
+          </li>
+        )}
+        {!docente && (
+          <li className={reglaActiva?.tipo === "EXCEPCIONALES" ? "font-bold text-fce-maroon" : ""}>
+            <span className="font-semibold">Excepcionales (Art. 102):</span> 5 días al año (máx. 2 por mes)
+          </li>
+        )}
         <li className={reglaActiva?.tipo === "ESTUDIO" ? "font-bold text-fce-maroon" : ""}>
-          <span className="font-semibold">Estudio:</span> 28 anuales (máx. 5 por examen)
+          <span className="font-semibold">Estudio:</span>{" "}
+          {docente
+            ? "28 días al año (máx. 5 por examen final, 3 por parcial; concursos docentes hasta 3 en el año)"
+            : "28 anuales (máx. 5 por examen)"}
         </li>
       </ul>
       {reglaActiva && (consultando || anio) && (
@@ -39,12 +53,12 @@ export const CuadroCuposLimites: React.FC<CuadroCuposLimitesProps> = ({ reglaAct
             "Consultando lo que ya pediste..."
           ) : (
             <>
-              <span className="font-semibold">Ya pediste o tomaste:</span> {anio.usados} de {anio.maximo} en{" "}
-              {anio.anio} (te quedan {Math.max(0, anio.maximo - anio.usados)})
+              <span className="font-semibold">Ya pediste o tomaste:</span> {fmt(anio.usados)} de {anio.maximo} en{" "}
+              {anio.anio} (te quedan {fmt(Math.max(0, anio.maximo - anio.usados))})
               {mes && (
                 <>
                   {" · "}
-                  {mes.usados} de {mes.maximo} en {mes.nombre} (te quedan {Math.max(0, mes.maximo - mes.usados)})
+                  {fmt(mes.usados)} de {mes.maximo} en {mes.nombre} (te quedan {fmt(Math.max(0, mes.maximo - mes.usados))})
                 </>
               )}
             </>

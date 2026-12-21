@@ -109,7 +109,14 @@ export const AvisoDocenteView: React.FC<AvisoDocenteViewProps> = ({ token, aviso
     ["Agente", `${aviso.apellido ?? "-"} (legajo ${aviso.legajo})`],
     ["Motivo", OBTENER_LABEL_MOTIVO(aviso.codina) || aviso.motivoDesc || String(aviso.codina)],
     ["Período", periodo],
-    ["Días hábiles", aviso.cantidad_dias != null ? String(aviso.cantidad_dias) : "-"],
+    [
+      "Duración",
+      aviso.media_jornada
+        ? "Media jornada"
+        : aviso.cantidad_dias != null
+          ? `${aviso.cantidad_dias} ${aviso.cantidad_dias === 1 ? "día hábil" : "días hábiles"}`
+          : "-",
+    ],
     ["Avisó con antelación", aviso.comunico === "S" ? "Sí" : "No"],
     ["Comprobante", aviso.documento ? "Adjuntado" : "Sin adjuntar"],
   ];

@@ -219,6 +219,13 @@ export const LicenciaAnualJefeList: React.FC = () => {
                       <span className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border ${estado.className}`}>
                         {estado.label}
                       </span>
+                      {t.vb_jefe_por && (
+                        <p className="text-[11px] text-gray-500">
+                          {t.estado === "rechazado" && !t.autorizado_por ? "Rechazó" : "Visto bueno"}:{" "}
+                          {t.vb_jefe_apellido || `Legajo ${t.vb_jefe_por}`}
+                          {t.vb_jefe_fecha ? ` · ${formatearFecha(String(t.vb_jefe_fecha).slice(0, 10))}` : ""}
+                        </p>
+                      )}
                       {excepcionesDe(t.motivos_norma).map((m) => (
                         <p key={m} className="text-xs text-amber-700">• {textoMotivoNorma(m)}</p>
                       ))}

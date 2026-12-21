@@ -27,6 +27,12 @@ export const SolicitudJustificacionSchema = z.object({
   // Pedido de un docente: docente al que se le avisa por correo
   legajo_aviso: z.string().or(z.number()).transform(String).nullable().optional(),
   aviso_apellido: z.string().nullable().optional(),
+  media_jornada: z.union([z.number(), z.boolean()]).transform(Boolean).nullable().optional(),
+  estudio_tipo: z.string().nullable().optional(),
+  // Quién aceptó o rechazó (supervisor o docente avisado) y cuándo ("dd/mm/aaaa hh:mm")
+  resuelto_por: z.string().or(z.number()).transform(String).nullable().optional(),
+  resuelto_apellido: z.string().nullable().optional(),
+  resuelto_fecha: z.string().nullable().optional(),
 });
 export type SolicitudJustificacion = z.infer<typeof SolicitudJustificacionSchema>;
 
@@ -41,6 +47,8 @@ export interface CrearSolicitudPayload {
   fecha_fin: string;
   cantidad_dias?: number | null;
   legajo_aviso?: string | null; // obligatorio si el que pide es docente
+  media_jornada?: boolean; // docentes, razones particulares con goce, un solo día
+  estudio_tipo?: "F" | "P" | "C" | null; // docentes, Estudio: final, parcial o concurso
 }
 
 /** Pedido que ve el docente desde el enlace del correo (GET /solicitudes/aviso/:token). */
@@ -55,6 +63,8 @@ export interface AvisoDocente {
   estado: string;
   documento: boolean;
   cantidad_dias: number | null;
+  media_jornada?: number | boolean | null;
+  estudio_tipo?: string | null;
   motivo_rechazo: string | null;
   fecha_inicio: string | null;
   fecha_fin: string | null;
@@ -70,6 +80,12 @@ export interface DocenteAviso {
 }
 
 /** Cupo del motivo para el pedido (GET /solicitudes/cupo). `regla: null` = el motivo no tiene cupo. */
+/** Choques de fechas de un pedido. error bloquea; advertencia solo avisa. */
+export interface ConflictosJustificacion {
+  error: string | null;
+  advertencia: string | null;
+}
+
 export interface CupoJustificacion {
   regla: {
     tipo: string;
@@ -77,6 +93,8 @@ export interface CupoJustificacion {
     maxAnual: number;
     maxMensual: number | null;
     maxPorSolicitud: number | null;
+    permiteMediaJornada?: boolean;
+    requiereTipoExamen?: boolean;
   } | null;
   dias?: number;
   anio?: { anio: number; usados: number; maximo: number };

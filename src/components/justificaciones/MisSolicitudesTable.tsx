@@ -5,6 +5,9 @@ import type { SolicitudJustificacion } from "@/models";
 import { API_URL } from "@/lib/config";
 import { OBTENER_LABEL_MOTIVO } from "@/constants";
 import { requiereDocumentoJustificativo } from "@/lib/motivosDoc";
+import { TIPOS_EXAMEN, type TipoExamen } from "@/lib/limitesJustificaciones";
+import { ResueltoPor } from "./ResueltoPor";
+import { ACCEPT_DOCUMENTO } from "@/lib/documentos";
 
 interface MisSolicitudesTableProps {
   solicitudes: SolicitudJustificacion[];
@@ -50,7 +53,6 @@ const documentoEditable = (sol: SolicitudJustificacion): boolean =>
   sol.estado === "P" || sol.estado === "A" || sol.estado === "D";
 
 // Los mismos tipos que acepta el backend
-const ACCEPT_DOCUMENTO = ".pdf,.jpg,.jpeg,.png";
 
 const puedeCancelar =(sol: SolicitudJustificacion): boolean => {
   if (sol.estado !== "P" && sol.estado !== "A") return false;
@@ -116,6 +118,9 @@ export const MisSolicitudesTable: React.FC<MisSolicitudesTableProps> = ({
               <td className="px-4 py-3 font-medium text-gray-800 whitespace-nowrap">{sol.fecha}</td>
               <td className="px-4 py-3 text-gray-600 min-w-[150px]">
                 {OBTENER_LABEL_MOTIVO(sol.codina) || sol.motivoDesc || sol.codina}
+                {sol.estudio_tipo && TIPOS_EXAMEN[sol.estudio_tipo as TipoExamen] && (
+                  <span className="block text-xs text-gray-500">{TIPOS_EXAMEN[sol.estudio_tipo as TipoExamen].nombre}</span>
+                )}
               </td>
               <td className="px-4 py-3 text-gray-600 min-w-[140px]">
                 {sol.fecha_inicio ? (
@@ -129,7 +134,7 @@ export const MisSolicitudesTable: React.FC<MisSolicitudesTableProps> = ({
                     </div>
                     {sol.cantidad_dias && (
                       <span className="inline-block text-[11px] font-semibold text-fce-maroon bg-fce-cream/70 px-1.5 py-0.2 rounded border border-fce-gold/30">
-                        {sol.cantidad_dias} {sol.cantidad_dias === 1 ? "día" : "días"}
+                        {sol.media_jornada ? "½ jornada" : `${sol.cantidad_dias} ${sol.cantidad_dias === 1 ? "día" : "días"}`}
                       </span>
                     )}
                   </div>
@@ -266,6 +271,7 @@ export const MisSolicitudesTable: React.FC<MisSolicitudesTableProps> = ({
                     Gestión parcial
                   </span>
                 )}
+                <ResueltoPor sol={sol} />
 
               </td>
               <td className="px-4 py-3 text-center space-x-2">

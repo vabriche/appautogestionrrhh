@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import { IoMdMenu } from "react-icons/io";
-import { MdVpnKey, MdLogout, MdPerson, MdNotificationsActive } from "react-icons/md";
+import { MdVpnKey, MdLogout, MdPerson, MdNotificationsActive, MdHelpOutline } from "react-icons/md";
 import Sidebar from "./Sidebar";
 import { ChangePasswordModal } from "../auth/ChangePasswordModal";
 import { AlertaSalidaModal } from "../asistencia/AlertaSalidaModal";
@@ -14,7 +14,9 @@ import { logoutAction, getAuthUserAction } from "@/controllers/auth.controller";
 import { getAlertaSalidaAction } from "@/controllers/asistencia.controller";
 import { getPendientesSupervisorAction } from "@/controllers/supervision.controller";
 import type { AuthUser } from "@/models";
-import { esEncargado, rutaInicio } from "@/lib/roles";
+import { esDocente, esEncargado, rutaInicio } from "@/lib/roles";
+import { ayudaDeRuta } from "@/lib/ayuda";
+import { AyudaPanel } from "./AyudaPanel";
 import { EVENTO_PENDIENTES } from "@/lib/pendientes";
 
 const Header = () => {
@@ -35,6 +37,11 @@ const Header = () => {
     justificaciones: number;
     vacaciones: number;
   }>({ isOpen: false, justificaciones: 0, vacaciones: 0 });
+
+  // Ayuda: ruta en la que se abrió (al cambiar de pantalla queda cerrada sola)
+  const [ayudaAbiertaEn, setAyudaAbiertaEn] = useState<string | null>(null);
+  const ayuda = ayudaDeRuta(pathname);
+  const cerrarAyuda = useCallback(() => setAyudaAbiertaEn(null), []);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const alertaCheckedRef = useRef(false);
@@ -229,6 +236,18 @@ const Header = () => {
             </button>
           )}
 
+          {/* Ayuda de la pantalla actual */}
+          {ayuda && (
+            <Button
+              isIconOnly
+              aria-label="Ayuda de esta pantalla"
+              onPress={() => setAyudaAbiertaEn(pathname)}
+              className="rounded-full w-12 h-12 bg-fce-maroon-mid text-white border-fce-gold/50 hover:border-fce-gold flex items-center justify-center cursor-pointer"
+            >
+              <MdHelpOutline size={26} />
+            </Button>
+          )}
+
           {/* Menú de Usuario desplegable */}
           <div className="relative" ref={userMenuRef}>
             <Button
@@ -330,6 +349,15 @@ const Header = () => {
         vacaciones={pendientes.vacaciones}
         onClose={() => setPendientes((p) => ({ ...p, isOpen: false }))}
       />
+
+      {ayuda && (
+        <AyudaPanel
+          isOpen={ayudaAbiertaEn === pathname}
+          onClose={cerrarAyuda}
+          ayuda={ayuda}
+          docente={esDocente(user?.condicion)}
+        />
+      )}
     </>
   );
 };

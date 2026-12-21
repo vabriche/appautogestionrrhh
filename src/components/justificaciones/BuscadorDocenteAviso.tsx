@@ -62,7 +62,7 @@ export const BuscadorDocenteAviso: React.FC<BuscadorDocenteAvisoProps> = ({ valu
             <p className="text-xs text-gray-500">Legajo {value.legajo}</p>
             {!value.tiene_email && (
               <p className="text-xs text-amber-700 flex items-center gap-1 mt-0.5">
-                <MdWarningAmber size={14} /> No tiene email cargado: no le va a llegar el aviso
+                <MdWarningAmber size={14} /> No tiene email institucional cargado: no le va a llegar el aviso
               </p>
             )}
           </div>
@@ -101,7 +101,7 @@ export const BuscadorDocenteAviso: React.FC<BuscadorDocenteAvisoProps> = ({ valu
                     <span className="text-gray-800">{d.apellido}</span>
                     <span className="text-xs text-gray-500 shrink-0">
                       Leg. {d.legajo}
-                      {!d.tiene_email && " · sin email"}
+                      {!d.tiene_email && " · sin email institucional"}
                     </span>
                   </button>
                 ))

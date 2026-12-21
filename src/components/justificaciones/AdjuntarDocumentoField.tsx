@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { showToast } from "@/components/ui";
+import { ACCEPT_DOCUMENTO, errorDocumento } from "@/lib/documentos";
 
 interface AdjuntarDocumentoFieldProps {
   file: File | null;
@@ -23,8 +25,18 @@ export const AdjuntarDocumentoField: React.FC<AdjuntarDocumentoFieldProps> = ({
       </p>
       <input
         type="file"
-        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-        onChange={(e) => onFileChange(e.target.files?.[0] || null)}
+        accept={ACCEPT_DOCUMENTO}
+        onChange={(e) => {
+          const elegido = e.target.files?.[0] || null;
+          const error = elegido ? errorDocumento(elegido) : null;
+          if (error) {
+            showToast(error, "error");
+            e.target.value = "";
+            onFileChange(null);
+            return;
+          }
+          onFileChange(elegido);
+        }}
         className="block w-full text-sm text-gray-500
           file:mr-4 file:py-2 file:px-4
           file:rounded-lg file:border-0

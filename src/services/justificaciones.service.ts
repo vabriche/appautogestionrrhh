@@ -8,6 +8,7 @@ import type {
   SolicitudJustificacion,
   CrearSolicitudPayload,
   CupoJustificacion,
+  ConflictosJustificacion,
   DocenteAviso,
   AvisoDocente,
 } from "@/models";
@@ -115,13 +116,34 @@ export const justificacionesService = {
     codina: string,
     fechaInicio: string,
     fechaFin: string,
+    mediaJornada = false,
+    estudioTipo?: string | null,
   ): Promise<CupoJustificacion | null> {
     try {
       const qs = new URLSearchParams({ legajo, codina, fecha_inicio: fechaInicio, fecha_fin: fechaFin });
+      if (mediaJornada) qs.set("media_jornada", "1");
+      if (estudioTipo) qs.set("estudio_tipo", estudioTipo);
       return await api.get<CupoJustificacion>(`/solicitudes/cupo?${qs.toString()}`);
     } catch (error) {
       unstable_rethrow(error);
       console.error("Error en getCupo:", error);
+      return null;
+    }
+  },
+
+  // Choques de fechas del pedido: error (se superpone con otra justificación o con vacaciones) y
+  // advertencia (ventana de licencia anual sin tramo principal). null si no se pudo consultar.
+  async getConflictos(
+    legajo: string,
+    fechaInicio: string,
+    fechaFin: string,
+  ): Promise<ConflictosJustificacion | null> {
+    try {
+      const qs = new URLSearchParams({ legajo, fecha_inicio: fechaInicio, fecha_fin: fechaFin });
+      return await api.get<ConflictosJustificacion>(`/solicitudes/conflictos?${qs.toString()}`);
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("Error en getConflictos:", error);
       return null;
     }
   },

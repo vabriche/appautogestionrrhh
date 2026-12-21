@@ -5,6 +5,8 @@ import type { SolicitudJustificacion } from "@/models";
 import { API_URL } from "@/lib/config";
 import { OBTENER_LABEL_MOTIVO } from "@/constants";
 import { requiereDocumentoJustificativo } from "@/lib/motivosDoc";
+import { TIPOS_EXAMEN, type TipoExamen } from "@/lib/limitesJustificaciones";
+import { ResueltoPor } from "@/components/justificaciones/ResueltoPor";
 
 interface SupervisionJustificacionesTableProps {
   solicitudes: SolicitudJustificacion[];
@@ -62,6 +64,9 @@ export const SupervisionJustificacionesTable: React.FC<
               </td>
               <td className="px-4 py-3 text-gray-600 min-w-[150px]">
                 {OBTENER_LABEL_MOTIVO(sol.codina) || sol.motivoDesc || sol.codina}
+                {sol.estudio_tipo && TIPOS_EXAMEN[sol.estudio_tipo as TipoExamen] && (
+                  <span className="block text-xs text-gray-500">{TIPOS_EXAMEN[sol.estudio_tipo as TipoExamen].nombre}</span>
+                )}
               </td>
               <td className="px-4 py-3 text-gray-600 min-w-[140px]">
                 {sol.fecha_inicio ? (
@@ -75,7 +80,7 @@ export const SupervisionJustificacionesTable: React.FC<
                     </div>
                     {sol.cantidad_dias && (
                       <span className="inline-block text-[11px] font-semibold text-fce-maroon bg-fce-cream/70 px-1.5 py-0.2 rounded border border-fce-gold/30">
-                        {sol.cantidad_dias} {sol.cantidad_dias === 1 ? "día" : "días"}
+                        {sol.media_jornada ? "½ jornada" : `${sol.cantidad_dias} ${sol.cantidad_dias === 1 ? "día" : "días"}`}
                       </span>
                     )}
                   </div>
@@ -150,6 +155,7 @@ export const SupervisionJustificacionesTable: React.FC<
                 {sol.estado === "C" && <span className="text-gray-500">Cancelado</span>}
                 {sol.estado === "G" && <span className="text-gray-500">Gestionado</span>}
                 {sol.estado === "D" && <span className="text-blue-600">Gestión parcial</span>}
+                <ResueltoPor sol={sol} />
               </td>
               <td className="px-4 py-3 text-center space-x-2">
                 {/* Aceptar es la conformidad del supervisor: no exige el documento probatorio.

@@ -37,7 +37,7 @@ export const AsistenciaTable: React.FC<AsistenciaTableProps> = ({
       "virtual",
     ];
 
-    const getVirtualLetter = (virtual: any) => {
+    const getVirtualLetter = (virtual: RegistroAsistencia["virtual"]) => {
       if (virtual === 1 || virtual === "A" || virtual === "1") return "A";
       if (virtual === "V") return "V";
       if (virtual === 0 || virtual === "0" || virtual === null || virtual === undefined) return "P";

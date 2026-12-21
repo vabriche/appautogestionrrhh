@@ -90,6 +90,7 @@ export interface TramoJefe extends Omit<TramoVacaciones, "interrupciones" | "dia
   legajo: number;
   apellido: string | null;
   area: string | null;
+  vb_jefe_apellido?: string | null; // quién dio el visto bueno o rechazó
   vb_jefe_obs?: string | null; // observación del jefe al dar el visto bueno (obligatoria con excepciones)
   // Del periodo del pedido: días que le corresponden y saldo que le queda (ya descuenta pedidos y aprobados)
   dias_corresponden: number | null;

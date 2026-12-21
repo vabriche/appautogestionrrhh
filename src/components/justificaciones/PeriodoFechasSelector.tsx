@@ -9,6 +9,8 @@ interface PeriodoFechasSelectorProps {
   onFechaFinChange: (fecha: string) => void;
   cantDias: number;
   errorLimiteCupo?: string | null;
+  /** Aviso que no impide enviar (p. ej. fechas dentro de la ventana de licencia anual) */
+  advertencia?: string | null;
 }
 
 const formatearFechaVista = (isoStr: string): string => {
@@ -27,6 +29,7 @@ export const PeriodoFechasSelector: React.FC<PeriodoFechasSelectorProps> = ({
   onFechaFinChange,
   cantDias,
   errorLimiteCupo,
+  advertencia,
 }) => {
   const handleInicio = (val: string) => {
     onFechaInicioChange(val);
@@ -40,7 +43,7 @@ export const PeriodoFechasSelector: React.FC<PeriodoFechasSelectorProps> = ({
       <div className="flex items-center justify-between">
         <label className="text-sm font-semibold text-gray-800">Período Solicitado</label>
         <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-fce-maroon text-white">
-          {cantDias} {cantDias === 1 ? "día hábil" : "días hábiles"}
+          {cantDias === 0.5 ? "½ jornada" : `${cantDias} ${cantDias === 1 ? "día hábil" : "días hábiles"}`}
         </span>
       </div>
 
@@ -84,10 +87,16 @@ export const PeriodoFechasSelector: React.FC<PeriodoFechasSelectorProps> = ({
         fechaInicio && fechaFin && (
           <p className="text-xs text-gray-500">
             {fechaInicio === fechaFin
-              ? `Justificación por 1 jornada (${formatearFechaVista(fechaInicio)})`
+              ? `Justificación por ${cantDias === 0.5 ? "media jornada" : "1 jornada"} (${formatearFechaVista(fechaInicio)})`
               : `Justificación desde el ${formatearFechaVista(fechaInicio)} hasta el ${formatearFechaVista(fechaFin)} (${cantDias} ${cantDias === 1 ? "día hábil" : "días hábiles"}, sin contar sábados, domingos ni feriados)`}
           </p>
         )
+      )}
+
+      {!errorLimiteCupo && advertencia && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs font-semibold text-amber-800">
+          {advertencia} Podés enviar el pedido igual.
+        </div>
       )}
     </div>
   );

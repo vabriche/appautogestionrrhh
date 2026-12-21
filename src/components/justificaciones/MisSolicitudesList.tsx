@@ -8,6 +8,7 @@ import {
   subirDocumentoAction,
 } from "@/controllers/justificaciones.controller";
 import { showToast } from "@/components/ui";
+import { errorDocumento } from "@/lib/documentos";
 import { MisSolicitudesTable } from "./MisSolicitudesTable";
 import { CancelarSolicitudModal } from "./CancelarSolicitudModal";
 
@@ -94,6 +95,11 @@ export const MisSolicitudesList: React.FC<MisSolicitudesListProps> = ({ shouldRe
   };
 
   const handleUploadDoc = async (id: number | string, file: File) => {
+    const errorArchivo = errorDocumento(file);
+    if (errorArchivo) {
+      showToast(errorArchivo, "error");
+      return;
+    }
     setLoading(true);
     const formData = new FormData();
     formData.append("documento", file);

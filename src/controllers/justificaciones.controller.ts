@@ -6,6 +6,7 @@ import type {
   SolicitudJustificacion,
   CrearSolicitudPayload,
   CupoJustificacion,
+  ConflictosJustificacion,
   DocenteAviso,
 } from "@/models";
 import { getAuthUserAction } from "./auth.controller";
@@ -28,10 +29,22 @@ export async function getCupoJustificacionAction(
   codina: string,
   fechaInicio: string,
   fechaFin: string,
+  mediaJornada = false,
+  estudioTipo?: string | null,
 ): Promise<CupoJustificacion | null> {
   const user = await getAuthUserAction();
   if (!user) return null;
-  return justificacionesService.getCupo(String(user.legajo), codina, fechaInicio, fechaFin);
+  return justificacionesService.getCupo(String(user.legajo), codina, fechaInicio, fechaFin, mediaJornada, estudioTipo);
+}
+
+/** Choques de fechas del pedido del usuario autenticado (el legajo sale de la sesión). */
+export async function getConflictosJustificacionAction(
+  fechaInicio: string,
+  fechaFin: string,
+): Promise<ConflictosJustificacion | null> {
+  const user = await getAuthUserAction();
+  if (!user) return null;
+  return justificacionesService.getConflictos(String(user.legajo), fechaInicio, fechaFin);
 }
 
 /** Docentes para avisar del pedido (sin el propio usuario). */
